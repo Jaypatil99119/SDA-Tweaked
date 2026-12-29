@@ -5651,7 +5651,7 @@ namespace Steam_Desktop_Authenticator
             {
                 steamId = steamId.ToString(CultureInfo.InvariantCulture),
                 pendingActivation = pendingActivation,
-                authenticatorSince = account?.ServerTime ?? 0,
+                authenticatorSince = targetAccount?.ServerTime ?? 0,
                 tradeCountdownDays = uiPreferences.TradeCountdownDays(steamId),
                 autoConfirmOverrideEnabled = confSettings.AutoConfirmOverrideEnabled,
                 autoConfirmTrades = confSettings.AutoConfirmTrades,
