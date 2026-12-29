@@ -510,106 +510,11 @@
   }
 }
 
-/* ==================== LIGHTWEIGHT THEME ==================== */
-/* Unlayered so it wins over the dark defaults. Utilities follow these variables. */
-body.theme-lite {
-  --t-surface: #f3f3f3;
-  --t-background: #f3f3f3;
-  --t-surface-container-lowest: #ffffff;
-  --t-surface-container-low: #ffffff;
-  --t-surface-container: #f7f7f7;
-  --t-surface-container-high: #ececec;
-  --t-surface-container-highest: #e2e2e2;
-  --t-surface-variant: #e2e2e2;
-  --t-primary: #005a9e;
-  --t-primary-fixed: #0067c0;
-  --t-secondary: #0f6b0f;
-  --t-secondary-container: #107c10;
-  --t-warning: #8a5a00;
-  --t-warning-container: #b97d00;
-  --t-error: #a4262c;
-  --t-on-surface: #1a1a1a;
-  --t-on-surface-variant: #444444;
-  --t-on-surface-subtle: #6b6b6b;
-  --color-white: #000000; /* white/x borders and tints become dark tints */
-  --astro-text: #1a1a1a;
-  --astro-muted: #444444;
-  --astro-subtle: #6b6b6b;
-  --astro-surface: #f3f3f3;
-  --astro-border: #d0d0d0;
-  --astro-border-strong: #c4c4c4;
-  --astro-rim: none;
-  --astro-accent: #0067c0;
-  --astro-accent-soft: #005a9e;
-  --astro-accent-bg: rgba(0, 103, 192, 0.08);
-  --astro-accent-bd: rgba(0, 103, 192, 0.35);
-  --astro-ok-soft: #0f6b0f;
-  --astro-warn-soft: #8a5a00;
-  --astro-err-soft: #a4262c;
-  background: #f3f3f3;
-  color: #1a1a1a;
-  font-family: "Segoe UI", "Inter", system-ui, sans-serif;
-}
-
-.theme-lite [class~="text-[#f3f6fb]"],
-.theme-lite [class~="text-[#eef2f8]"],
-.theme-lite [class~="text-[#f5f8fc]"] { color: #1a1a1a; }
-
-.theme-lite [class~="bg-[#0b101c]/95"] { background: #ffffff; }
-
-.theme-lite .astro-card,
-.theme-lite .astro-card-elevated,
-.theme-lite .astro-hero {
-  background: #ffffff;
-  border: 1px solid #d0d0d0;
-  border-radius: 6px;
-  box-shadow: none;
-}
-
-.theme-lite .btn-surface,
-.theme-lite .btn-add-accent {
-  background: #fdfdfd;
-  border-color: #c4c4c4;
-  color: #1a1a1a;
-}
-
-.theme-lite .btn-surface:hover:not(:disabled),
-.theme-lite .btn-add-accent:hover:not(:disabled) {
-  background: #e5f1fb;
-  border-color: #0067c0;
-}
-
-.theme-lite .btn-primary {
-  background: #0067c0;
-  border-color: #005a9e;
-  color: #ffffff;
-  box-shadow: none;
-}
-
-.theme-lite .btn-ok { background: #e7f4e7; }
-.theme-lite .btn-err-soft { background: #fbeaea; }
-
-/* Solid green countdown bar, as in the original SDA. */
-.theme-lite .astro-progress-fill { background: #107c10; }
-.theme-lite .lite-code .h-1 { height: 10px; background: #e6e6e6; }
-
-/* Layered: must outrank the !important toggle colours in the components layer. */
-@layer base {
-body.theme-lite .astro-toggle {
-  background-color: #bdbdbd !important;
-  border-color: #9a9a9a !important;
-}
-body.theme-lite .astro-toggle::after { background: #ffffff; }
-body.theme-lite .astro-toggle:checked {
-  background-color: #0067c0 !important;
-  background-image: none !important;
-  border-color: #005a9e !important;
-}
-
-}
-
+/* ==================== COMPACT WINDOW ==================== */
 /* Narrow window: code first, then the account list, then everything else. */
 @media (max-width: 679px) {
+  .theme-lite .lite-code .h-1 { height: 8px; }
+  .theme-lite .lite-accounts { border-radius: 8px; }
   .theme-lite main { padding: 6px 10px 68px; }
   .theme-lite #view-authenticator:not(.hidden) { gap: 8px; }
   .theme-lite .lite-code { order: 1; }

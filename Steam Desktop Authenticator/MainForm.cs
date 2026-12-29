@@ -6281,7 +6281,7 @@ namespace Steam_Desktop_Authenticator
             ApplyWindowLayout();
             this.MaximizeBox = false;
             this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.BackColor = uiPreferences.LiteTheme ? Color.FromArgb(243, 243, 243) : AstroTheme.Background;
+            this.BackColor = AstroTheme.Background;
             this.Text = "Astro SDA";
 
             // Create loading screen
