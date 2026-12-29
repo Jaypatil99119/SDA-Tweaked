@@ -7459,12 +7459,12 @@ namespace Steam_Desktop_Authenticator
                     allAccounts == null || !allAccounts.Any(account =>
                         account.Session != null && account.Session.SteamID.ToString(CultureInfo.InvariantCulture) == countdownId))
                     return;
-                if (uiPreferences.FifteenDayAccounts == null)
-                    uiPreferences.FifteenDayAccounts = new HashSet<string>();
-                if (days == "15")
-                    uiPreferences.FifteenDayAccounts.Add(countdownId);
+                if (uiPreferences.SevenDayAccounts == null)
+                    uiPreferences.SevenDayAccounts = new HashSet<string>();
+                if (days == "7")
+                    uiPreferences.SevenDayAccounts.Add(countdownId);
                 else
-                    uiPreferences.FifteenDayAccounts.Remove(countdownId);
+                    uiPreferences.SevenDayAccounts.Remove(countdownId);
                 if (!uiPreferences.Save())
                     TryBeginInvoke(() => AstroMessageBox.Show("The countdown choice could not be saved.", "Trade Countdown", MessageBoxButtons.OK, MessageBoxIcon.Error));
             }

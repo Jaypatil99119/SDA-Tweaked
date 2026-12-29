@@ -520,7 +520,7 @@
   .theme-lite .lite-code { order: 1; }
   .theme-lite .lite-code > div:first-child { padding: 8px 12px; gap: 6px; }
   .theme-lite .lite-accounts { order: 2; border-radius: 6px; }
-  .theme-lite #compact-account-list-container { height: 238px; max-height: 238px; }
+  .theme-lite #compact-account-list-container { height: calc(100vh - 330px); max-height: none; min-height: 160px; }
   .theme-lite #compact-account-list-container > div { padding-top: 3px; padding-bottom: 3px; }
   .theme-lite #compact-account-list-container > div + div { margin-top: 2px; }
   .theme-lite .lite-actions { order: 3; grid-template-columns: 1fr 1fr; gap: 8px; }
