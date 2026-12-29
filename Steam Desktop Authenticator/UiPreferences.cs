@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 
@@ -17,6 +18,13 @@ namespace Steam_Desktop_Authenticator
         // Kept as text so JavaScript never rounds the 64-bit SteamID.
         [JsonProperty("main_steam_id")]
         public string MainSteamIdText { get; set; } = "";
+
+        // Accounts set to a 15-day trade countdown; all others use 7 days.
+        [JsonProperty("fifteen_day_accounts")]
+        public HashSet<string> FifteenDayAccounts { get; set; } = new HashSet<string>();
+
+        public int TradeCountdownDays(ulong steamId) =>
+            FifteenDayAccounts?.Contains(steamId.ToString()) == true ? 15 : 7;
 
         [JsonIgnore]
         public ulong? MainSteamId =>

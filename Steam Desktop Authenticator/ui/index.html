@@ -748,6 +748,17 @@
 
     <div id="account-options-health" class="rounded-lg border border-white/[0.08] bg-surface-container-low px-3 py-2 text-xs text-on-surface-variant"></div>
 
+    <div class="space-y-2 border-t border-white/[0.075] pt-3.5">
+      <div class="flex items-center justify-between gap-3">
+        <label for="acct-opt-countdown" class="text-xs font-medium text-on-surface">Trade countdown</label>
+        <select id="acct-opt-countdown" class="rounded-lg border border-white/15 bg-surface-container-lowest text-on-surface text-xs py-1.5 pl-2.5 pr-8 focus:outline-hidden focus:border-primary-fixed">
+          <option value="7">7 days</option>
+          <option value="15">15 days</option>
+        </select>
+      </div>
+      <p id="acct-opt-countdown-note" class="text-[11px] text-on-surface-subtle"></p>
+    </div>
+
     <div class="space-y-3 border-t border-white/[0.075] pt-3.5">
       <h3 class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-on-surface-subtle">Confirmation Monitoring</h3>
       <label class="flex items-center justify-between gap-3 text-xs font-medium text-on-surface cursor-pointer">
@@ -1549,6 +1560,52 @@
     updatePendingActivityStrip();
   }
 
+  // ==================== TRADE COUNTDOWN ====================
+  function tradeUnlockDate(since, days) {
+    const start = Number(since) || 0;
+    return start > 0 ? new Date((start + (Number(days) === 15 ? 15 : 7) * 86400) * 1000) : null;
+  }
+
+  function formatUnlockDate(date) {
+    return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  }
+
+  // "" once the countdown has finished, or when the maFile has no setup time.
+  function tradeCountdownText(since, days) {
+    const unlock = tradeUnlockDate(since, days);
+    const left = unlock ? Math.ceil((unlock.getTime() - Date.now()) / 60000) : 0;
+    if (left <= 0) return '';
+    const day = Math.floor(left / 1440), hour = Math.floor(left % 1440 / 60), minute = left % 60;
+    const remaining = day ? day + 'd ' + hour + 'h' : hour + 'h ' + minute + 'm';
+    return 'Unlocks ' + formatUnlockDate(unlock) + ' · ' + remaining;
+  }
+
+  // Updates the text in place so the list keeps its scroll position.
+  setInterval(() => {
+    document.querySelectorAll('[data-countdown-since]').forEach(element => {
+      element.textContent = tradeCountdownText(element.dataset.countdownSince, element.dataset.countdownDays) || element.dataset.readyText;
+    });
+  }, 30000);
+
+  function updateTradeCountdownOption(account) {
+    const select = document.getElementById('acct-opt-countdown');
+    const note = document.getElementById('acct-opt-countdown-note');
+    const describe = () => {
+      const unlock = tradeUnlockDate(account.authenticatorSince, select.value);
+      note.textContent = !unlock ? 'This maFile has no setup date, so no countdown can be shown.'
+        : (unlock.getTime() > Date.now() ? 'Unlocks ' : 'Finished ') + formatUnlockDate(unlock) + '. Saves instantly.';
+    };
+    select.value = Number(account.tradeCountdownDays) === 15 ? '15' : '7';
+    select.onchange = () => {
+      const current = allAccs.find(a => a.steamId === account.steamId) || account;
+      current.tradeCountdownDays = account.tradeCountdownDays = Number(select.value);
+      window.chrome.webview.postMessage({ action: 'set_trade_countdown', steamId: account.steamId, days: select.value });
+      describe();
+      renderAccountList(document.getElementById('filter-input').value.toLowerCase());
+    };
+    describe();
+  }
+
   // ==================== MAIN ACCOUNT AND THEME ====================
   let mainSteamId = '';
 
@@ -1716,6 +1773,14 @@
       sub.textContent = 'Expired · Click renew';
     } else {
       sub.textContent = acc.autoConfirmOverrideEnabled ? 'Healthy · Custom rules' : 'Healthy · Global rules';
+      const countdown = tradeCountdownText(acc.authenticatorSince, acc.tradeCountdownDays);
+      if (countdown) {
+        sub.dataset.countdownSince = acc.authenticatorSince;
+        sub.dataset.countdownDays = acc.tradeCountdownDays;
+        sub.dataset.readyText = sub.textContent;
+        sub.textContent = countdown;
+        sub.classList.replace('text-on-surface-subtle', 'text-warning');
+      }
     }
 
     textWrap.appendChild(name);
@@ -2062,6 +2127,7 @@
     document.getElementById('acct-opt-auto-market').checked = Boolean(account.autoConfirmMarket);
     document.getElementById('acct-opt-interval').value =
       typeof account.tradeConfirmationCheckInterval === 'number' ? String(account.tradeConfirmationCheckInterval) : '';
+    updateTradeCountdownOption(account);
     const err = document.getElementById('account-options-error');
     err.textContent = '';
     err.classList.add('hidden');
@@ -2085,7 +2151,7 @@
         return;
       }
       if (event.key !== 'Tab') return;
-      const focusables = Array.from(modal.querySelectorAll('button:not([disabled]), input:not([disabled])'));
+      const focusables = Array.from(modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled])'));
       if (focusables.length === 0) return;
       const idx = focusables.indexOf(document.activeElement);
       if (idx === -1) { event.preventDefault(); focusables[event.shiftKey ? focusables.length - 1 : 0].focus(); return; }

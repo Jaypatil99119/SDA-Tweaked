@@ -5617,6 +5617,8 @@ namespace Steam_Desktop_Authenticator
                 sessionExpired = IsSessionRenewalRequired(account),
                 needsRenewal = IsSessionRenewalRequired(account),
                 pendingActivation = pendingActivation,
+                authenticatorSince = account?.ServerTime ?? 0,
+                tradeCountdownDays = uiPreferences.TradeCountdownDays(steamId),
                 autoConfirmOverrideEnabled = confSettings.AutoConfirmOverrideEnabled,
                 autoConfirmTrades = confSettings.AutoConfirmTrades,
                 autoConfirmMarket = confSettings.AutoConfirmMarketTransactions,
@@ -5649,6 +5651,8 @@ namespace Steam_Desktop_Authenticator
             {
                 steamId = steamId.ToString(CultureInfo.InvariantCulture),
                 pendingActivation = pendingActivation,
+                authenticatorSince = account?.ServerTime ?? 0,
+                tradeCountdownDays = uiPreferences.TradeCountdownDays(steamId),
                 autoConfirmOverrideEnabled = confSettings.AutoConfirmOverrideEnabled,
                 autoConfirmTrades = confSettings.AutoConfirmTrades,
                 autoConfirmMarket = confSettings.AutoConfirmMarketTransactions,
@@ -7446,6 +7450,23 @@ namespace Steam_Desktop_Authenticator
                     TryBeginInvoke(() => AstroMessageBox.Show("Your main account choice could not be saved.", "Main Account", MessageBoxButtons.OK, MessageBoxIcon.Error));
                 }
                 PublishUiPreferences();
+            }
+            else if (action == "set_trade_countdown")
+            {
+                if (!TryGetWebMessageString(payload, "steamId", 32, out string countdownId) ||
+                    !TryGetWebMessageString(payload, "days", 4, out string days) ||
+                    (days != "7" && days != "15") ||
+                    allAccounts == null || !allAccounts.Any(account =>
+                        account.Session != null && account.Session.SteamID.ToString(CultureInfo.InvariantCulture) == countdownId))
+                    return;
+                if (uiPreferences.FifteenDayAccounts == null)
+                    uiPreferences.FifteenDayAccounts = new HashSet<string>();
+                if (days == "15")
+                    uiPreferences.FifteenDayAccounts.Add(countdownId);
+                else
+                    uiPreferences.FifteenDayAccounts.Remove(countdownId);
+                if (!uiPreferences.Save())
+                    TryBeginInvoke(() => AstroMessageBox.Show("The countdown choice could not be saved.", "Trade Countdown", MessageBoxButtons.OK, MessageBoxIcon.Error));
             }
             else if (action == "set_lite_theme")
             {
