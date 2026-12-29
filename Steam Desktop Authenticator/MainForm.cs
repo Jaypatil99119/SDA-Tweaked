@@ -31,6 +31,9 @@ namespace Steam_Desktop_Authenticator
     public partial class MainForm : Form
     {
         private SteamGuardAccount currentAccount = null;
+        private readonly UiPreferences uiPreferences = UiPreferences.Load();
+        // Until the user picks an account, reloads return to the main account.
+        private bool userPickedAccount;
         private SteamGuardAccount[] allAccounts;
         private List<string> updatedSessions = new List<string>();
         private Manifest manifest;
@@ -1738,7 +1741,7 @@ namespace Steam_Desktop_Authenticator
                 return;
             }
 
-            if (m.Msg == WmSizing && m.LParam != IntPtr.Zero && this.FormBorderStyle == FormBorderStyle.Sizable)
+            if (m.Msg == WmSizing && m.LParam != IntPtr.Zero && this.FormBorderStyle == FormBorderStyle.Sizable && !uiPreferences.LiteTheme)
             {
                 ResizeRect rect = Marshal.PtrToStructure<ResizeRect>(m.LParam);
                 AdjustResizeRectForAspectRatio(
@@ -3001,6 +3004,7 @@ namespace Steam_Desktop_Authenticator
 
         private void trayAccountList_SelectedIndexChanged(object sender, EventArgs e)
         {
+            userPickedAccount = true;
             listAccounts.SelectedIndex = trayAccountList.SelectedIndex;
         }
 
@@ -5405,7 +5409,9 @@ namespace Steam_Desktop_Authenticator
         /// </summary>
         private void loadAccountsList(ulong? preferredSteamId = null)
         {
-            ulong? previousSteamId = preferredSteamId ?? currentAccount?.Session?.SteamID;
+            ulong? previousSteamId = preferredSteamId
+                ?? (userPickedAccount ? null : uiPreferences.MainSteamId)
+                ?? currentAccount?.Session?.SteamID;
             currentAccount = null;
 
             listAccounts.Items.Clear();
@@ -6241,20 +6247,47 @@ namespace Steam_Desktop_Authenticator
             }
         }
 
+        private const int LiteWindowWidth = 400;
+        private const int LiteWindowHeight = 660;
+
+        private void ApplyWindowLayout()
+        {
+            bool lite = uiPreferences.LiteTheme;
+            Size minimum = lite ? new Size(360, 520) : new Size(600, 430);
+            Size preferred = lite
+                ? new Size(LiteWindowWidth, LiteWindowHeight)
+                : new Size(DefaultModernWindowWidth, DefaultModernWindowHeight);
+            // LogicalToDeviceUnits keeps the same apparent size on scaled displays.
+            minimum = LogicalToDeviceUnits(minimum);
+            preferred = LogicalToDeviceUnits(preferred);
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            this.MinimumSize = new Size(Math.Min(minimum.Width, area.Width), Math.Min(minimum.Height, area.Height));
+            this.Size = new Size(Math.Min(preferred.Width, area.Width), Math.Min(preferred.Height, area.Height));
+        }
+
+        private void PublishUiPreferences()
+        {
+            string json = JsonConvert.SerializeObject(new
+            {
+                liteTheme = uiPreferences.LiteTheme,
+                mainSteamId = uiPreferences.MainSteamIdText ?? ""
+            });
+            _ = ExecuteScriptSafelyAsync($"applyUiPreferences({json});", "Display preferences UI");
+        }
+
         private async void SetupModernUI()
         {
-            this.MinimumSize = new Size(600, 430);
             this.MaximumSize = Size.Empty;
-            this.Size = new Size(DefaultModernWindowWidth, DefaultModernWindowHeight);
+            ApplyWindowLayout();
             this.MaximizeBox = false;
             this.FormBorderStyle = FormBorderStyle.Sizable;
-            this.BackColor = AstroTheme.Background;
+            this.BackColor = uiPreferences.LiteTheme ? Color.FromArgb(243, 243, 243) : AstroTheme.Background;
             this.Text = "Astro SDA";
 
             // Create loading screen
             Panel loadingPanel = new Panel();
             loadingPanel.Dock = DockStyle.Fill;
-            loadingPanel.BackColor = AstroTheme.Background;
+            loadingPanel.BackColor = this.BackColor;
             
             Label lblLoading = new Label();
             lblLoading.Text = "Loading Astro UI...";
@@ -6387,6 +6420,7 @@ namespace Steam_Desktop_Authenticator
                 webView.Visible = true;
 
                 // Push initial data to JS now that it's ready
+                PublishUiPreferences();
                 loadAccountsList();
                 loadAccountInfo();
                 
@@ -7392,8 +7426,35 @@ namespace Steam_Desktop_Authenticator
 
                 if (selectedAccount != null)
                 {
+                    userPickedAccount = true;
                     SelectAccount(selectedAccount);
                 }
+            }
+            else if (action == "set_main_account")
+            {
+                if (!TryGetWebMessageString(payload, "steamId", 32, out string mainIdText))
+                    return;
+                bool isKnownAccount = allAccounts != null && allAccounts.Any(account =>
+                    account.Session != null && account.Session.SteamID.ToString(CultureInfo.InvariantCulture) == mainIdText);
+                if (mainIdText.Length != 0 && !isKnownAccount)
+                    return;
+                string previousMain = uiPreferences.MainSteamIdText;
+                uiPreferences.MainSteamIdText = mainIdText;
+                if (!uiPreferences.Save())
+                {
+                    uiPreferences.MainSteamIdText = previousMain;
+                    TryBeginInvoke(() => AstroMessageBox.Show("Your main account choice could not be saved.", "Main Account", MessageBoxButtons.OK, MessageBoxIcon.Error));
+                }
+                PublishUiPreferences();
+            }
+            else if (action == "set_lite_theme")
+            {
+                if (payload["enabled"]?.Type != JTokenType.Boolean)
+                    return;
+                uiPreferences.LiteTheme = payload.Value<bool>("enabled");
+                uiPreferences.Save();
+                PublishUiPreferences();
+                TryBeginInvoke(() => ApplyWindowLayout());
             }
             else if (action == "remove_account")
             {

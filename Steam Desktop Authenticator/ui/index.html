@@ -4,7 +4,7 @@
 <title>Astro Steam Authenticator - Dashboard</title>
 <link href="assets/css/app.css" rel="stylesheet">
 </head>
-<body data-page="dashboard" class="antialiased selection:bg-primary-container selection:text-on-primary">
+<body data-page="dashboard" class="antialiased selection:bg-primary-container selection:text-on-primary theme-lite">
 
 <div class="astro-shell relative">
   <!-- Global Loading Spinner -->
@@ -123,7 +123,7 @@
         </div>
 
         <!-- Hero Steam Guard Code Card -->
-        <div class="astro-hero rounded-xl overflow-hidden">
+        <div class="astro-hero lite-code rounded-xl overflow-hidden">
           <div class="px-5 pt-4 pb-4 flex flex-col gap-3">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[10.5px] font-bold uppercase tracking-[0.09em] text-on-surface-variant">Steam Guard Login Code</span>
@@ -142,7 +142,7 @@
         </div>
 
         <!-- Two-Column Quick Actions (QR Card transforms IN-PLACE when scanning) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="lite-actions grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <!-- Login via QR Card -->
           <div id="qr-action-card" class="astro-card rounded-xl p-4 flex flex-col justify-center gap-2 transition-colors">
             <!-- Idle QR state -->
@@ -177,7 +177,7 @@
         </div>
 
         <!-- Pending Activity Strip -->
-        <div class="astro-card rounded-xl p-4 flex flex-col gap-3">
+        <div class="lite-pending astro-card rounded-xl p-4 flex flex-col gap-3">
           <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold uppercase tracking-[0.07em] text-on-surface-variant">
             <span id="pending-activity-heading" class="truncate">Pending Activity</span>
             <span id="pending-activity-totals" class="text-on-surface-subtle font-medium normal-case tracking-normal shrink-0">All accounts: 0 confirmations · 0 logins</span>
@@ -201,7 +201,7 @@
         </div>
 
         <!-- Compact Mode Embedded Account List (< 680px only) -->
-        <div class="astro-compact-accounts flex-col gap-2 bg-surface-container-lowest border border-white/[0.08] rounded-xl p-2.5">
+        <div class="astro-compact-accounts lite-accounts flex-col gap-2 bg-surface-container-lowest border border-white/[0.08] rounded-xl p-2.5">
           <div class="relative flex items-center">
             <svg class="ui-icon w-3.5 h-3.5 text-on-surface-subtle absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="compact-filter-input" type="text" placeholder="Filter accounts…" aria-label="Filter accounts" class="w-full bg-surface-container-low border border-white/[0.08] text-on-surface text-xs rounded-lg py-1.5 pl-8 pr-3 focus:border-primary-fixed focus:ring-1 focus:ring-primary-fixed focus:outline-hidden" />
@@ -514,6 +514,14 @@
 
               <div class="bg-surface-container border border-white/[0.07] rounded-lg px-3.5 py-3 flex items-center justify-between gap-4">
                 <div class="min-w-0">
+                  <label class="block text-xs font-semibold text-on-surface" for="lite-theme">Lightweight theme</label>
+                  <p class="text-[11px] text-on-surface-subtle mt-0.5">Small, light window like the original SDA. Applies instantly.</p>
+                </div>
+                <input id="lite-theme" type="checkbox" class="astro-toggle" checked />
+              </div>
+
+              <div class="bg-surface-container border border-white/[0.07] rounded-lg px-3.5 py-3 flex items-center justify-between gap-4">
+                <div class="min-w-0">
                   <label class="inline-flex items-center gap-2 text-xs font-semibold text-on-surface" for="auto-start-windows">
                     <span>Start with Windows</span>
                     <span class="astro-pill bg-surface-container-high text-on-surface-variant border border-white/10 text-[9px] py-0.5 px-1.5">Instant</span>
@@ -637,6 +645,7 @@
 
   <!-- Account Overflow Menu (mounted at end of shell root so both desktop and compact headers share it) -->
   <div id="guard-more-menu" role="menu" class="hidden fixed w-48 z-[60] astro-card-elevated rounded-lg p-1.5 flex-col gap-0.5">
+    <button id="btn-guard-main" role="menuitem" tabindex="-1" type="button" class="w-full text-left px-2.5 py-2 rounded-md text-xs text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-45 disabled:cursor-not-allowed">Set as main account</button>
     <button id="btn-guard-renew" role="menuitem" tabindex="-1" type="button" class="w-full text-left px-2.5 py-2 rounded-md text-xs text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-45 disabled:cursor-not-allowed">Renew Session</button>
     <button id="btn-guard-export-menu" role="menuitem" tabindex="-1" type="button" class="w-full text-left px-2.5 py-2 rounded-md text-xs text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-45 disabled:cursor-not-allowed">Backup &amp; Export…</button>
     <div class="h-px bg-white/[0.075] my-1"></div>
@@ -1313,6 +1322,7 @@
     const meta = document.getElementById('guard-account-meta');
     const optBtn = document.getElementById('btn-guard-options');
     const expBtn = document.getElementById('btn-guard-export');
+    updateMainAccountMenu();
     const moreBtn = document.getElementById('btn-guard-more');
     const compactMoreBtn = document.getElementById('btn-compact-guard-more');
     const renewItem = document.getElementById('btn-guard-renew');
@@ -1539,6 +1549,56 @@
     updatePendingActivityStrip();
   }
 
+  // ==================== MAIN ACCOUNT AND THEME ====================
+  let mainSteamId = '';
+
+  function isMainAccount(acc) {
+    return Boolean(acc && acc.steamId && acc.steamId === mainSteamId);
+  }
+
+  function toggleMainAccount(acc) {
+    if (!acc || !acc.steamId) return;
+    window.chrome.webview.postMessage({ action: 'set_main_account', steamId: isMainAccount(acc) ? '' : acc.steamId });
+  }
+
+  function updateMainAccountMenu() {
+    const item = document.getElementById('btn-guard-main');
+    const acc = findCurrentAccountObject();
+    item.disabled = !(acc && acc.steamId);
+    item.textContent = isMainAccount(acc) ? '★ Main account (click to unset)' : '☆ Set as main account';
+  }
+
+  function applyUiPreferences(preferences) {
+    mainSteamId = String(preferences && preferences.mainSteamId || '');
+    const lite = Boolean(preferences && preferences.liteTheme);
+    document.body.classList.toggle('theme-lite', lite);
+    document.documentElement.classList.toggle('dark', !lite);
+    document.getElementById('lite-theme').checked = lite;
+    allAccs.sort(compareAccounts);
+    renderAccountList(document.getElementById('filter-input').value.toLowerCase());
+    updateMainAccountMenu();
+  }
+
+  document.getElementById('lite-theme').addEventListener('change', e => {
+    window.chrome.webview.postMessage({ action: 'set_lite_theme', enabled: e.target.checked });
+  });
+  document.getElementById('btn-guard-main').addEventListener('click', () => {
+    closeAllPopovers(true);
+    toggleMainAccount(findCurrentAccountObject());
+  });
+
+  function compareAccounts(left, right) {
+    const leftMain = isMainAccount(left);
+    if (leftMain !== isMainAccount(right)) return leftMain ? -1 : 1;
+    const leftExpired = Boolean(left && (left.sessionExpired || left.needsRenewal));
+    const rightExpired = Boolean(right && (right.sessionExpired || right.needsRenewal));
+    if (leftExpired !== rightExpired) return leftExpired ? -1 : 1;
+    const leftPending = Boolean(left && left.pendingActivation);
+    const rightPending = Boolean(right && right.pendingActivation);
+    if (leftPending !== rightPending) return leftPending ? -1 : 1;
+    return String(left && left.name || '').localeCompare(String(right && right.name || ''), undefined, { sensitivity: 'base' });
+  }
+
   function updateAccountList(accounts) {
     const previousAvatars = new Map();
     allAccs.forEach(a => { if (a && a.steamId && a.avatarUrl) previousAvatars.set(a.steamId, a.avatarUrl); });
@@ -1551,15 +1611,7 @@
         accountPendingConfirmations[acc.steamId] = acc.pendingConfirmations;
       }
       return acc;
-    }).sort((left, right) => {
-      const leftExpired = Boolean(left && (left.sessionExpired || left.needsRenewal));
-      const rightExpired = Boolean(right && (right.sessionExpired || right.needsRenewal));
-      if (leftExpired !== rightExpired) return leftExpired ? -1 : 1;
-      const leftPending = Boolean(left && left.pendingActivation);
-      const rightPending = Boolean(right && right.pendingActivation);
-      if (leftPending !== rightPending) return leftPending ? -1 : 1;
-      return String(left && left.name || '').localeCompare(String(right && right.name || ''), undefined, { sensitivity: 'base' });
-    });
+    }).sort(compareAccounts);
 
     const heading = document.getElementById('sidebar-accounts-heading');
     if (heading) heading.textContent = 'Accounts (' + allAccs.length + ')';
@@ -1702,6 +1754,22 @@
       pill.textContent = pendingCount > 99 ? '99+' : String(pendingCount);
       rightSlot.appendChild(pill);
     }
+
+    const mainButton = document.createElement('button');
+    mainButton.type = 'button';
+    mainButton.disabled = !acc.steamId;
+    const isMain = isMainAccount(acc);
+    mainButton.className = 'main-star rounded-md px-1 text-sm leading-none disabled:hidden ' +
+      (isMain ? 'is-main text-warning' : 'opacity-0 group-hover:opacity-100 focus:opacity-100 text-on-surface-subtle hover:text-warning');
+    mainButton.textContent = isMain ? '★' : '☆';
+    mainButton.title = isMain ? 'Main account (click to unset)' : 'Set ' + acc.name + ' as main account';
+    mainButton.setAttribute('aria-label', mainButton.title);
+    mainButton.setAttribute('aria-pressed', String(isMain));
+    mainButton.onclick = e => {
+      e.stopPropagation();
+      toggleMainAccount(acc);
+    };
+    rightSlot.appendChild(mainButton);
 
     // Compact quick-options gear (subtle, visible on hover or focus)
     const optionsButton = document.createElement('button');
