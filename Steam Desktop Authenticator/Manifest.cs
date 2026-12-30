@@ -2922,7 +2922,7 @@ namespace Steam_Desktop_Authenticator
             }
         }
 
-        public ResolvedAccountConfirmationPolicy ResolveConfirmationPolicy(ulong steamId, int eligibleInheritedCount = 1)
+        public ResolvedAccountConfirmationPolicy ResolveConfirmationPolicy(ulong steamId)
         {
             lock (storageLock)
             {
@@ -2947,12 +2947,9 @@ namespace Steam_Desktop_Authenticator
                         autoConfirmMarketTransactions: entry.AutoConfirmMarketTransactions);
                 }
 
-                long inheritedIntervalLong = (long)globalInterval * Math.Max(1, eligibleInheritedCount);
-                int inheritedInterval = inheritedIntervalLong > int.MaxValue ? int.MaxValue : (int)inheritedIntervalLong;
-
                 return new ResolvedAccountConfirmationPolicy(
                     overrideEnabled: false,
-                    intervalSeconds: inheritedInterval,
+                    intervalSeconds: globalInterval,
                     autoConfirmTrades: AutoConfirmTrades,
                     autoConfirmMarketTransactions: AutoConfirmMarketTransactions);
             }

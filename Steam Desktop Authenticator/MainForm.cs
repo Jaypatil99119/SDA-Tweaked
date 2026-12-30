@@ -564,31 +564,12 @@ namespace Steam_Desktop_Authenticator
             return Math.Clamp(manifest.TradeConfirmationCheckInterval, 3, 3600);
         }
 
-        private int CountEligibleInheritedConfirmationAccounts()
-        {
-            if (manifest == null || allAccounts == null)
-                return 1;
-
-            int count = 0;
-            foreach (SteamGuardAccount account in allAccounts)
-            {
-                if (!IsSessionAvailableForAccountOperations(account))
-                    continue;
-
-                if (!manifest.GetAccountConfirmationSettings(account.Session.SteamID).AutoConfirmOverrideEnabled)
-                    count++;
-            }
-
-            return Math.Max(1, count);
-        }
-
-        private ResolvedAccountConfirmationPolicy ResolveAccountConfirmationPolicyForMonitor(ulong steamId, int? eligibleInheritedCount = null)
+        private ResolvedAccountConfirmationPolicy ResolveAccountConfirmationPolicyForMonitor(ulong steamId)
         {
             if (manifest == null)
                 return new ResolvedAccountConfirmationPolicy(false, 15, false, false);
 
-            int inheritedCount = eligibleInheritedCount ?? CountEligibleInheritedConfirmationAccounts();
-            return manifest.ResolveConfirmationPolicy(steamId, inheritedCount);
+            return manifest.ResolveConfirmationPolicy(steamId);
         }
 
         private bool ShouldAutoConfirmTrade(Confirmation confirmation)
@@ -3091,10 +3072,6 @@ namespace Steam_Desktop_Authenticator
 
             int globalIntervalSeconds = GetTradeConfirmationMonitorIntervalSeconds();
             ulong[] eligibleSteamIds = accountsToMonitor.Select(item => item.Session.SteamID).ToArray();
-            int eligibleInheritedCount = accountsToMonitor.Count(item =>
-                !manifest.GetAccountConfirmationSettings(item.Session.SteamID).AutoConfirmOverrideEnabled);
-            eligibleInheritedCount = Math.Max(1, eligibleInheritedCount);
-
             if (!tradeConfirmationScheduler.TrySelectNextDueAccount(
                 eligibleSteamIds,
                 steamId => manifest.GetAccountConfirmationSettings(steamId).AutoConfirmOverrideEnabled,
@@ -3114,7 +3091,7 @@ namespace Steam_Desktop_Authenticator
             }
 
             ulong steamId = account.Session.SteamID;
-            ResolvedAccountConfirmationPolicy policyAtStart = ResolveAccountConfirmationPolicyForMonitor(steamId, eligibleInheritedCount);
+            ResolvedAccountConfirmationPolicy policyAtStart = ResolveAccountConfirmationPolicyForMonitor(steamId);
             bool scanCompletedSuccessfully = false;
             string failureSummary = null;
             bool rateLimited = false;

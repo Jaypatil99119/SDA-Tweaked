@@ -43,13 +43,13 @@ namespace SteamAuth.PhoneEnrollment.Tests
             Assert.True(scheduler.TrySelectNextDueAccount(accounts, _ => false, 15, out ulong third));
             Assert.Equal(accounts[2], third);
 
-            // Verify large inherited count is NOT capped at 3600s in Manifest.ResolveConfirmationPolicy
+            // Inherited accounts use the configured interval as-is
             Manifest manifest = Manifest.GenerateNewManifest(false);
             manifest.TradeConfirmationCustomIntervalEnabled = true;
             manifest.TradeConfirmationCheckInterval = 1800;
-            ResolvedAccountConfirmationPolicy policy = manifest.ResolveConfirmationPolicy(accounts[0], eligibleInheritedCount: 5);
+            ResolvedAccountConfirmationPolicy policy = manifest.ResolveConfirmationPolicy(accounts[0]);
             Assert.False(policy.OverrideEnabled);
-            Assert.Equal(9000, policy.IntervalSeconds);
+            Assert.Equal(1800, policy.IntervalSeconds);
         }
 
         [Fact]
@@ -267,7 +267,7 @@ namespace SteamAuth.PhoneEnrollment.Tests
             Assert.True(saveResult.Succeeded);
 
             Manifest reloaded = Manifest.GetManifest(true);
-            ResolvedAccountConfirmationPolicy resolved = reloaded.ResolveConfirmationPolicy(account.Session.SteamID, eligibleInheritedCount: 10);
+            ResolvedAccountConfirmationPolicy resolved = reloaded.ResolveConfirmationPolicy(account.Session.SteamID);
             Assert.True(resolved.OverrideEnabled);
             Assert.True(resolved.AutoConfirmTrades);
             Assert.False(resolved.AutoConfirmMarketTransactions);

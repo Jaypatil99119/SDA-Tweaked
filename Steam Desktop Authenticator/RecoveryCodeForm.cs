@@ -263,8 +263,40 @@ namespace Steam_Desktop_Authenticator
             }
         }
 
+        private void AutoSaveRecoveryCode()
+        {
+            try
+            {
+                string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (String.IsNullOrWhiteSpace(documents))
+                    throw new DirectoryNotFoundException("The Documents folder is unavailable.");
+
+                string directory = Path.Combine(documents, "r-code");
+                Directory.CreateDirectory(directory);
+
+                string baseName = "ASDA-" + SanitizeFileNamePart(account.AccountName) + "-recovery-code";
+                string destination = Path.Combine(directory, baseName + ".txt");
+                string contents = BuildRecoveryCodeText();
+
+                // Never overwrite an older, different code: it may still be needed.
+                if (File.Exists(destination) && File.ReadAllText(destination) != contents)
+                    destination = Path.Combine(directory, baseName + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".txt");
+
+                File.WriteAllText(destination, contents);
+                statusLabel.Text += Environment.NewLine + "Automatically saved to: " + destination;
+                EnableContinuation();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticErrorLogger.Log("Recovery code export", ex, "The recovery code file could not be saved automatically.");
+                statusLabel.Text += Environment.NewLine + "Automatic save failed. Please download or write down the code.";
+            }
+        }
+
         private void RecoveryCodeForm_Shown(object sender, EventArgs e)
         {
+            AutoSaveRecoveryCode();
+            LayoutRecoveryControls();
             if (!requireBackupBeforeContinue)
                 return;
 
