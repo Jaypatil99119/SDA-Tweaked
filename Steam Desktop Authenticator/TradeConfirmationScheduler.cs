@@ -71,11 +71,13 @@ namespace Steam_Desktop_Authenticator
 
     public sealed class TradeConfirmationScheduler
     {
-        public static readonly TimeSpan MinimumGlobalDispatchSpacing = TimeSpan.FromSeconds(2);
-        public static readonly TimeSpan MinimumRateLimitDelay = TimeSpan.FromSeconds(15);
-        public static readonly TimeSpan DefaultRateLimitDelay = TimeSpan.FromSeconds(60);
-        public static readonly TimeSpan MaximumRateLimitDelay = TimeSpan.FromMinutes(30);
-        public const int MaximumPositiveJitterMilliseconds = 1000;
+        // Tuned for responsiveness vs. upstream SDA while keeping a brief burst guard.
+        public static readonly TimeSpan MinimumGlobalDispatchSpacing = TimeSpan.FromMilliseconds(500);
+        public static readonly TimeSpan MinimumRateLimitDelay = TimeSpan.FromSeconds(5);
+        public static readonly TimeSpan DefaultRateLimitDelay = TimeSpan.FromSeconds(20);
+        public static readonly TimeSpan MaximumRateLimitDelay = TimeSpan.FromMinutes(5);
+        public const int MaximumPositiveJitterMilliseconds = 250;
+        public const int MaximumInitialStaggerSeconds = 15;
 
         private sealed class AccountScheduleState
         {
@@ -152,6 +154,14 @@ namespace Steam_Desktop_Authenticator
             }
         }
 
+        public void ClearRateLimit()
+        {
+            lock (syncLock)
+            {
+                globalRateLimitedUntilUtc = DateTime.MinValue;
+            }
+        }
+
         public void RecordGlobalDispatch()
         {
             lock (syncLock)
@@ -181,11 +191,15 @@ namespace Steam_Desktop_Authenticator
             lock (syncLock)
             {
                 DateTime now = utcNowProvider();
+                if (globalRateLimitedUntilUtc <= now.Add(MinimumRateLimitDelay))
+                    globalRateLimitedUntilUtc = DateTime.MinValue;
+
                 AccountScheduleState state = GetOrCreateStateLocked(steamId, now);
                 state.ConsecutiveFailures = 0;
                 state.HealthState = AccountScanHealthState.Ok;
                 state.LastSuccessUtc = now;
                 state.LastErrorSummary = null;
+                state.NextCheckUtc = now;
             }
         }
 
@@ -243,6 +257,14 @@ namespace Steam_Desktop_Authenticator
                 }
 
                 int inheritedSlotIndex = 0;
+                int nonOverrideCount = 0;
+                for (int i = 0; i < eligibleSteamIds.Count; i++)
+                {
+                    ulong steamId = eligibleSteamIds[i];
+                    if (steamId != 0 && !overrideResolver(steamId) && !states.ContainsKey(steamId))
+                        nonOverrideCount++;
+                }
+
                 for (int i = 0; i < eligibleSteamIds.Count; i++)
                 {
                     ulong steamId = eligibleSteamIds[i];
@@ -252,9 +274,17 @@ namespace Steam_Desktop_Authenticator
                     bool custom = overrideResolver(steamId);
                     if (!states.ContainsKey(steamId))
                     {
-                        DateTime initialNextUtc = custom
-                            ? now
-                            : now.AddSeconds((long)inheritedSlotIndex * clampedGlobalInterval);
+                        DateTime initialNextUtc = now;
+                        if (!custom && nonOverrideCount > 1)
+                        {
+                            // Cap initial stagger so large account lists don't wait minutes on startup.
+                            double slotSpacing = Math.Min(
+                                clampedGlobalInterval,
+                                (double)MaximumInitialStaggerSeconds / Math.Max(1, nonOverrideCount - 1));
+                            long staggerSeconds = (long)Math.Floor(inheritedSlotIndex * slotSpacing);
+                            initialNextUtc = now.AddSeconds(staggerSeconds);
+                        }
+
                         if (initialNextUtc < globalRateLimitedUntilUtc)
                             initialNextUtc = globalRateLimitedUntilUtc;
 
@@ -336,8 +366,9 @@ namespace Steam_Desktop_Authenticator
                     ? "Last confirmation check did not complete."
                     : errorSummary.Trim();
 
-                double exponentialBackoffSeconds = Math.Min(30.0 * Math.Pow(2.0, Math.Min(state.ConsecutiveFailures - 1, 10)), 900.0);
-                double delaySeconds = Math.Max(safeInterval.TotalSeconds, exponentialBackoffSeconds);
+                // Softened backoff: avoids 15-minute lockouts on transient Steam glitches.
+                double backoffSeconds = Math.Min(5.0 * Math.Pow(2.0, Math.Min(state.ConsecutiveFailures - 1, 5)), 120.0);
+                double delaySeconds = Math.Max(safeInterval.TotalSeconds, backoffSeconds);
                 DateTime scheduledUtc = now.AddSeconds(delaySeconds);
                 state.NextCheckUtc = MaxUtc(globalRateLimitedUntilUtc, scheduledUtc);
             }
@@ -348,7 +379,7 @@ namespace Steam_Desktop_Authenticator
             if (steamId == 0)
                 return;
 
-            TimeSpan safeDelay = delay < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : delay;
+            TimeSpan safeDelay = delay < TimeSpan.FromMilliseconds(250) ? TimeSpan.FromMilliseconds(250) : delay;
             lock (syncLock)
             {
                 DateTime now = utcNowProvider();
